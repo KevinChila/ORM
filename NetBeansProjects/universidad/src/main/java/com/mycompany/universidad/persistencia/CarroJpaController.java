@@ -1,0 +1,143 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+package com.mycompany.universidad.persistencia;
+
+import com.mycompany.universidad.logica.Carro;
+import com.mycompany.universidad.persistencia.exceptions.NonexistentEntityException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import java.io.Serializable;
+import jakarta.persistence.Query;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.Persistence;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
+import java.util.List;
+
+/**
+ *
+ * @author kchil
+ */
+public class CarroJpaController implements Serializable {
+
+    public CarroJpaController(EntityManagerFactory emf) {
+        this.emf = emf;
+    }
+    
+    public CarroJpaController (){
+        emf =Persistence.createEntityManagerFactory("universidadJPAPU");
+    }
+    
+    private EntityManagerFactory emf = null;
+
+    public EntityManager getEntityManager() {
+        return emf.createEntityManager();
+    }
+
+    public void create(Carro carro) {
+        EntityManager em = null;
+        try {
+            em = getEntityManager();
+            em.getTransaction().begin();
+            em.persist(carro);
+            em.getTransaction().commit();
+        } finally {
+            if (em != null) {
+                em.close();
+            }
+        }
+    }
+
+    public void edit(Carro carro) throws NonexistentEntityException, Exception {
+        EntityManager em = null;
+        try {
+            em = getEntityManager();
+            em.getTransaction().begin();
+            carro = em.merge(carro);
+            em.getTransaction().commit();
+        } catch (Exception ex) {
+            String msg = ex.getLocalizedMessage();
+            if (msg == null || msg.length() == 0) {
+                int id = carro.getId();
+                if (findCarro(id) == null) {
+                    throw new NonexistentEntityException("The carro with id " + id + " no longer exists.");
+                }
+            }
+            throw ex;
+        } finally {
+            if (em != null) {
+                em.close();
+            }
+        }
+    }
+
+    public void destroy(int id) throws NonexistentEntityException {
+        EntityManager em = null;
+        try {
+            em = getEntityManager();
+            em.getTransaction().begin();
+            Carro carro;
+            try {
+                carro = em.getReference(Carro.class, id);
+                carro.getId();
+            } catch (EntityNotFoundException enfe) {
+                throw new NonexistentEntityException("The carro with id " + id + " no longer exists.", enfe);
+            }
+            em.remove(carro);
+            em.getTransaction().commit();
+        } finally {
+            if (em != null) {
+                em.close();
+            }
+        }
+    }
+
+    public List<Carro> findCarroEntities() {
+        return findCarroEntities(true, -1, -1);
+    }
+
+    public List<Carro> findCarroEntities(int maxResults, int firstResult) {
+        return findCarroEntities(false, maxResults, firstResult);
+    }
+
+    private List<Carro> findCarroEntities(boolean all, int maxResults, int firstResult) {
+        EntityManager em = getEntityManager();
+        try {
+            CriteriaQuery cq = em.getCriteriaBuilder().createQuery();
+            cq.select(cq.from(Carro.class));
+            Query q = em.createQuery(cq);
+            if (!all) {
+                q.setMaxResults(maxResults);
+                q.setFirstResult(firstResult);
+            }
+            return q.getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    public Carro findCarro(int id) {
+        EntityManager em = getEntityManager();
+        try {
+            return em.find(Carro.class, id);
+        } finally {
+            em.close();
+        }
+    }
+
+    public int getCarroCount() {
+        EntityManager em = getEntityManager();
+        try {
+            CriteriaQuery cq = em.getCriteriaBuilder().createQuery();
+            Root<Carro> rt = cq.from(Carro.class);
+            cq.select(em.getCriteriaBuilder().count(rt));
+            Query q = em.createQuery(cq);
+            return ((Long) q.getSingleResult()).intValue();
+        } finally {
+            em.close();
+        }
+    }
+    
+}
